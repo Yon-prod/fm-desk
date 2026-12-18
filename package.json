@@ -1,0 +1,13 @@
+{
+  "name": "fm-desk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline-first personal facilities desk (PWA)",
+  "scripts": {
+    "build": "bash scripts/setup.sh"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "pdfjs-dist": "3.11.174"
+  }
+}
