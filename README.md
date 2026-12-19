@@ -1,6 +1,6 @@
 # FM Desk
 
-A personal facilities-executive desk that works offline and installs like an app (PWA). No build step, no server, no account. All data stays in the browser on your device (IndexedDB).
+A personal facilities-executive desk that works offline and installs like an app (PWA). Works without an account: data lives in your browser (IndexedDB). Optionally sign in (More > Cloud sync) to sync across devices through Supabase.
 
 ## What it does
 
@@ -29,7 +29,7 @@ Open http://localhost:8080 (a service worker needs http://localhost or https).
 
 ## Updating
 
-Change files, then bump `VERSION` in `sw.js` so installed copies pick up the new version.
+Just push to `main`. The build stamps the commit id into the service worker, so each push is a new version. On the phone open **More > Check for update**; the app reloads itself on the new version (it also checks quietly each time it opens).
 
 ## Files
 

@@ -9,4 +9,8 @@ npm install --no-audit --no-fund
 cp node_modules/pdfjs-dist/build/pdf.min.js node_modules/pdfjs-dist/build/pdf.worker.min.js dist/vendor/
 cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
 python3 scripts/make_icons.py dist/icons
+# every build gets its own version (commit id on GitHub, timestamp locally) so installed apps see the update
+V="${GITHUB_SHA:-$(date +%Y%m%d%H%M%S)}"; V="${V:0:7}"
+sed -i "s/const VERSION = '[^']*'/const VERSION = 'fmdesk-$V'/" dist/sw.js
+echo "Version: fmdesk-$V"
 echo "Built ./dist  (serve it with: python3 -m http.server -d dist 8080)"

@@ -1,6 +1,6 @@
 // FM Desk service worker: app shell is cached so the app opens fully offline.
 // Bump VERSION whenever you ship a change so installed copies refresh.
-const VERSION = 'fmdesk-v2';
+const VERSION = 'fmdesk-dev';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'core.js', 'config.js', 'sync.js', 'app.js', 'manifest.webmanifest',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/supabase.js',
@@ -8,7 +8,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -18,6 +18,8 @@ self.addEventListener('activate', e => {
       .then(() => self.clients.claim())
   );
 });
+
+self.addEventListener('message', e => { if (e.data === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION); });
 
 // Cache first (instant + offline), refresh in the background when online.
 self.addEventListener('fetch', e => {

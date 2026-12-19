@@ -550,7 +550,9 @@ function renderMore() {
     <div class="card"><div class="eyebrow">Backup</div><p class="sm mut" style="margin:6px 0 10px">Everything lives on this device. Export a backup file regularly and keep it somewhere safe (also how you move to a new phone).</p>
       <div class="row" style="flex-wrap:wrap"><button class="btn pri" data-act="export">Export backup</button><button class="btn" data-act="import">Import backup</button></div></div>
     <div class="card"><div class="eyebrow">Storage</div><div id="stor" class="sm mut" style="margin:6px 0 10px">Checking…</div><button class="btn" data-act="persist">Ask the browser to keep my data</button></div>
+    <div class="card"><div class="eyebrow">App version</div><p class="sm mut" style="margin:6px 0 10px">Version <span class="mono" id="swv">…</span>. After new changes are pushed to GitHub, tap the button to load them.</p><button class="btn pri" data-act="check-update">Check for update</button></div>
     <div class="card"><div class="eyebrow">About</div><p class="sm mut" style="margin:6px 0 0">FM Desk works offline once opened. Install it from your browser menu (Add to Home Screen). Notes ${S.notes.length} · Routines ${S.routines.length} · Items ${S.items.length} · Files ${S.docs.length}</p></div></div>`;
+  askVersion().then(v => { const e = $('#swv'); if (e) e.textContent = (v || 'dev').replace('fmdesk-', ''); });
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const s = $('#stor'); if (s) s.textContent = `Using ${fmtSize(e.usage || 0)} of about ${fmtSize(e.quota || 0)}.`; });
 }
 function syncCard() {
@@ -580,6 +582,27 @@ async function doAuth(f, submitter) {
     toast('Signed in. Syncing…');
   }
   renderMore();
+}
+let swVersion = '';
+async function askVersion() {
+  try {
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return '';
+    return await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage('version', [ch.port2]); setTimeout(() => res(''), 1500); });
+  } catch { return ''; }
+}
+async function checkUpdate() {
+  if (!('serviceWorker' in navigator)) return toast('Updates not supported in this browser');
+  if (!navigator.onLine) return toast('You are offline. Connect to check for updates.');
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return toast('Not ready yet. Reload the page once and try again.');
+  toast('Checking for updates…');
+  let found = false; const onFound = () => { found = true; };
+  reg.addEventListener('updatefound', onFound);
+  try { await reg.update(); } catch (e) { reg.removeEventListener('updatefound', onFound); return toast('Could not reach the server'); }
+  await new Promise(r => setTimeout(r, 1200));
+  reg.removeEventListener('updatefound', onFound);
+  if (found || reg.installing || reg.waiting) { toast('New version found. Updating…'); return; } // page reloads itself when it takes over
+  toast('You are on the latest version');
 }
 const blobToB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
 async function exportAll() {
@@ -649,6 +672,7 @@ const A = {
   'pick-upload': () => { const cb = pickCb; closeTop(); setTimeout(() => uploadFlow({ accept: '.pdf,image/*', multiple: true }, cb), 220); },
   theme: t => { localStorage.setItem('fm.theme', t.dataset.v); applyTheme(); renderMore(); },
   export: exportAll, import: importAll,
+  'check-update': checkUpdate,
   'sync-now': () => { toast('Syncing…'); Sync.syncNow(); },
   'sign-out': async () => { await Sync.signOut(); renderMore(); },
   persist: async () => { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Storage will be kept' : 'Browser declined. Keep regular backups.'); }
@@ -677,5 +701,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
   Sync.onStatus = () => { if (S.tab === 'more' && !ovStack.length && !document.activeElement.closest?.('form')) renderMore(); };
   Sync.onChanged = async () => { if (ovStack.length) { reloadPending = true; return; } await loadAll(); render(); };
   Sync.init().catch(e => console.warn('sync init', e));
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller; let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', async () => {
+      if (!hadController || reloading) return; reloading = true;
+      try { await flushNote(); } catch { }
+      toast('Updated. Reloading…'); setTimeout(() => location.reload(), 600);
+    });
+    navigator.serviceWorker.register('sw.js').then(r => { r.update().catch(() => { }); }).catch(() => { });
+  }
 })();
